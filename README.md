@@ -38,39 +38,54 @@ See also notes on implementing translations for the [data model](https://github.
 
 
 
-## 🚀 Automated Release & Deployment Process
+## 🚀 Automated deployments
 
-This repository uses automated workflows to manage deployments. Code deployment to target environments is triggered upon creation of new
-**Git Releases**.
+This repository uses webhooks to trigger automatic deployments. There are 2 triggers:
 
-### ⚠️ Important: Deletion Behavior
-* **Automatic Roll-Forward/Fall-Back:** If a currently active Git Release is deleted, the system will automatically trigger a deployment for whichever release becomes the next available/valid version. Please exercise extreme caution when deleting releases in this repository.
-
----
+1. When there's a change to the master branch, that branch will automatically be deployed to the acceptance environment.
+2. When a release is done, that release will automatically be deployed to the production environment.
 
 ### ⚙️ How it Works
 
-The deployment pipeline bridges Git and Jenkins using webhook automation through the following steps:
+For each push or release event GitHub will automatically sent webhook messages to the Europeana deployment server. 
+ Administrators of this repository can see these webhook messages (for some time) under 
+`Settings` > `Webhooks` > select webhook `Edit` button > select `Recent deliveries` tab.
+This repository has multiple webhooks but the ones used for deployments are push and release webhooks that start with
+`https://jenkins`. The Europeana Jenkins server filters out the relevant events and triggers the deployment.
+
+Here's how it works schematically:
 
 ```
-
-[ Git Release Created ]
+[ GitHub release or push]
 │
 ▼
-[ Webhook Event Fired ]
+[ GitHub webhook message sent ]
 │
 ▼
-[ Jenkins Job Triggered ] ──► (Passes Release Tag Info)
+[ Europeana deployment server filters unwanted events] ─► (it ignores changes to branches other than master or secondary release events)
+|
+▼
+[ Europeana deployment triggered ] ──► (for releases, the tag of the last release is retrieved)
 │
 ▼
-[ Automated Deployment ]  ──► (Checkouts latest tag, Builds & Deploys)
-
+[ Deployment started ]  ──► (checks out proper branch/tag, builds Docker image & deploys)
+|
+▼
+[ Waiting max 8 minutes for deployment to complete ]
+|
+▼
+[ Sending an email for failed deployments or if a deployment recovered from a previous failure ]
 ```
 
-1. **Create Release** A developer creates and publishes a new Release in Git with a specific version tag (e.g., `v1.2.0`).
+Keep in mind that:
+1. The deployment server listens to `push` events of the master branch only. GitHub will also send a webhook message 
+when a change to any another branch is done, but those will not trigger any deployments.
+
+2. The deployment server listens to `release.release` events. Other release events (e.g.
+`release.edit`, `release.published` or `release.deleted`) are ignored. For the release event we check with GitHub what the tag is of the
+latest release and then build and deploy that. 
    
-2. **Webhook Trigger** The Git platform detects the release creation event and immediately fires an automated webhook payload.
-   
-3. **Jenkins Execution** The webhook securely triggers our dedicated Jenkins deployment job, passing along the specific release tag information.
-   
-4. **Automated Deployment** Jenkins checkouts the latest release code matching that tag, builds the required software artifacts, and automatically deploys them to the target environment.
+3. While testing we noticed that sometimes sending a webhook message fails with error `We couldn't deliver this payload:
+failed to connect to host`. When this happens the Europeana server didn't receive the message but you can click on 
+`Redeliver` to retry sending the webhook message.
+
