@@ -37,6 +37,7 @@ import services.VocabProvider;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -166,7 +167,7 @@ public class Application extends Controller {
     String linkValue = "<".concat(routes.Application.getVocabPage(version, null).url()).concat(
         REL_DERIVEDFROM);
     String page = getPage(vocab, "/".concat(locale.toLanguageTag()).concat("/statements/vocab.html"), locale.getLanguage(), null,request);
-    return status(OK, page).withHeaders(HttpHeaders.CONTENT_LANGUAGE, locale.getLanguage(),"Link",linkValue).as(MIME_TYPE_TEXT_HTML);
+    return status(OK, page).withHeaders(HttpHeaders.CONTENT_LANGUAGE, locale.getLanguage(),"Link",linkValue).as(MIME_TYPE_TEXT_HTML + "; charset=utf-8");
   }
 
   public Result redirectToVocabPage(String version, String language) {
@@ -227,7 +228,7 @@ public class Application extends Controller {
         parameters, req);
 
     return status(OK,page).withHeaders("Content-Language", locale.getLanguage(),"Link", "<".concat(routes.Application.getStatementPage(id, version, null)
-        .url()).concat(REL_DERIVEDFROM)).as(MIME_TYPE_TEXT_HTML);
+        .url()).concat(REL_DERIVEDFROM)).as(MIME_TYPE_TEXT_HTML + "; charset=utf-8");
   }
 
   public Result redirectToStatementPage(String id, String version, String language) {
@@ -314,7 +315,7 @@ public class Application extends Controller {
         locale.toLanguageTag().concat("/statements/collection-").concat(id).concat(".html"),
         locale.getLanguage(), null, req);
 
-    return status(OK,page).withHeaders("Link", concat, HttpHeaders.CONTENT_LANGUAGE, locale.getLanguage()).as(MIME_TYPE_TEXT_HTML);
+    return status(OK,page).withHeaders("Link", concat, HttpHeaders.CONTENT_LANGUAGE, locale.getLanguage()).as(MIME_TYPE_TEXT_HTML + "; charset=utf-8");
   }
 
   public Result redirectToCollectionPage(String id, String version, String language) {
@@ -353,14 +354,14 @@ public class Application extends Controller {
   }
 
   private Result getData(Model model, String mimeType) {
-    OutputStream result = new ByteArrayOutputStream();
+    ByteArrayOutputStream result = new ByteArrayOutputStream();
     model.write(result, mimeTypeParserMap.getOrDefault(mimeType, defaults.get("parser"))
         .toString());
     String contentTypeValue = mimeType.equals("*/*") ? defaults.get("mime").toString() : mimeType;
     if(StringUtils.isNotEmpty(contentTypeValue) )
-      return ok(result.toString()).as(contentTypeValue + ";charset=utf-8");
+      return ok(result.toString(StandardCharsets.UTF_8)).as(contentTypeValue + ";charset=utf-8");
     else
-       return ok(result.toString());
+       return ok(result.toString(StandardCharsets.UTF_8));
   }
 
   private String getPage(Model model, String templateFile, String language, HashMap<String, String> parameters,
@@ -378,10 +379,10 @@ public class Application extends Controller {
     scope.put("parameters", parameters);
     scope.put("language", language);
 
-    OutputStream boas = new ByteArrayOutputStream();
+    ByteArrayOutputStream boas = new ByteArrayOutputStream();
     localized.write(boas, JSON_LD);
 
-    String output = boas.toString();
+    String output = boas.toString(StandardCharsets.UTF_8);
     scope.put("data", new ObjectMapper().readValue(output, HashMap.class));
     TemplateLoader loader = layoutProvider.getTemplateLoader();
     loader.setPrefix(getDeployUrl(req));
